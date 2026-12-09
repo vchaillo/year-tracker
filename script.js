@@ -2173,6 +2173,7 @@
       (!frequencies.length || frequencies.includes(goal.period)) &&
       (status==='all' || goalMatchesStatus(goalProgress(ids,goal,reference),status)));
   }
+  const openAnnualGoalSections=new Set();
   function renderGoalHistory(historyDate,historyView,page) {
     if(calendarPreviewAnchor && $('#goalHistory').contains(calendarPreviewAnchor))hideCalendarPreview();
     const panel=$('#goalHistory');panel.replaceChildren();
@@ -2362,23 +2363,61 @@
       if(frequencies.includes('year'))root.append(summaryBar(historyDate,'year',periodLabel(historyDate,'year')));
       return;
     }
-    if(frequencies.length){
-      for(const period of ['week','month','year'].filter(shows)){
-        root.append(summaryBar(historyDate,period,periodLabel(historyDate,period)));
-      }
-      if(!shows('day'))return;
-    }
-    const months=document.createElement('div');months.className='goal-history-months';months.dataset.view='year';
     const year=Number(historyDate.slice(0,4));
-    MONTHS.forEach((monthName,month)=>{
-      const {monthElement,days}=annualMonth(monthName);
-      for(let i=0;i<getMondayFirstDay(year,month);i++){
-        const blank=document.createElement('span');blank.setAttribute('aria-hidden','true');days.append(blank);
+    if(shows('day')){
+      const months=makeElement('div','goal-history-months');
+      months.dataset.view='year';
+      MONTHS.forEach((monthName,month)=>{
+        const {monthElement,days}=annualMonth(monthName);
+        for(let i=0;i<getMondayFirstDay(year,month);i++){
+          const blank=makeElement('span');blank.setAttribute('aria-hidden','true');days.append(blank);
+        }
+        for(let day=1;day<=daysInMonth(year,month);day++)days.append(cell(dateKey(year,month,day),'day',String(day)));
+        months.append(monthElement);
+      });
+      root.append(months);
+    }
+    const selectedPeriods=goalFrequencyOptions.map(([period])=>period).filter(shows);
+    for(const period of ['week','month','year']){
+      if(!shows(period) || !targetGroups[period].length)continue;
+      const title='Objectifs '+goalFrequencyOptions.find(([value])=>value===period)[1].toLowerCase();
+      const exclusive=selectedPeriods.length===1;
+      const section=makeElement(exclusive?'section':'details','annual-goal-section');
+      const heading=makeElement(exclusive?'h3':'summary',null,title);
+      section.append(heading);
+      if(!exclusive){
+        section.open=openAnnualGoalSections.has(period);
+        section.addEventListener('toggle',()=>{
+          if(!section.isConnected)return;
+          if(section.open)openAnnualGoalSections.add(period);
+          else openAnnualGoalSections.delete(period);
+          if(!section.open && section.contains(calendarPreviewAnchor))hideCalendarPreview();
+        });
       }
-      for(let day=1;day<=daysInMonth(year,month);day++)days.append(cell(dateKey(year,month,day),'day',String(day)));
-      months.append(monthElement);
-    });
-    root.append(months);
+      const periods=makeElement('div','annual-goal-periods');
+      periods.dataset.frequency=period;
+      function appendPeriod(date,label){
+        const button=summaryBar(date,period,label);
+        button.dataset.previewLabel=label;
+        const [start]=periodBounds(date,period);
+        if(start===periodBounds(today,period)[0])button.setAttribute('aria-current','date');
+        periods.append(button);
+      }
+      if(period==='week'){
+        // A week belongs to the year of its Thursday, including weeks spanning December and January.
+        const first=periodBounds(dateKey(year,0,4),'week')[0];
+        const last=periodBounds(dateKey(year,11,28),'week')[0];
+        for(let date=first;date<=last;date=shiftDate(date,'week',1)){
+          const end=shiftDate(date,'day',6);
+          appendPeriod(date,'Semaine '+weekNumber(date)+' · '+statRangeLabel(date,end));
+          if(date===last)break;
+        }
+      }else if(period==='month'){
+        MONTHS.forEach((month,index)=>appendPeriod(dateKey(year,index,1),month));
+      }else appendPeriod(dateKey(year,0,1),String(year));
+      section.append(periods);
+      root.append(section);
+    }
   }
   function setGoalDate(date){
     if(!date)return;
@@ -5865,7 +5904,27 @@
     dashboardTabDraft.order=[...defaultDashboardSectionOrder];
     renderDashboardSectionSettings();
   });
+  let dashboardDate=null;
+  bindDateNavigation('dashboardDateLabel','dashboardDate',{
+    maxYear:()=>new Date().getFullYear(),maxDate:()=>localDateKey(new Date())
+  });
+  function setDashboardDate(date){
+    const today=localDateKey(new Date());
+    if(!validGoalDate(date) || date>today)return;
+    dashboardDate=date===today?null:date;
+    hideCalendarPreview();
+    renderDashboard();
+  }
+  $('#dashboardDate').addEventListener('change',event=>setDashboardDate(event.target.value));
+  for(const [id,direction] of [['#dashboardDatePrevious',-1],['#dashboardDateNext',1]]){
+    $(id).addEventListener('click',()=>setDashboardDate(shiftDate($('#dashboardDate').value,'day',direction)));
+  }
+  $('#dashboardDateToday').addEventListener('click',()=>setDashboardDate(localDateKey(new Date())));
+
   function renderDashboard(){
+    const today=localDateKey(new Date()),reference=dashboardDate || today;
+    updateDateNavigation('dashboardDateLabel','dashboardDate',reference);
+    $('#dashboardDateNext').disabled=reference===today;
     const tabs=dashboardTabOptions();
     const visible=tabs.filter(({id})=>!dashboardTabSettings[dashboardTabSettingsKey(id)]?.hidden);
     const hidden=tabs.filter(({id})=>dashboardTabSettings[dashboardTabSettingsKey(id)]?.hidden);
@@ -5891,9 +5950,9 @@
     dashboardPlacement?.abort();
     dashboardPlacement=new AbortController();
     const groups=new Map(dashboardGrids.map(grid=>[grid.dataset.dashboardGroup,new Map()]));
-    const today=localDateKey(new Date()),readStreak=goalStreakReader(today);
+    const readStreak=goalStreakReader(reference);
     const entries=Object.entries(state.entries),filter=activeQuickFilter('statistics');
-    const getScope=statsMeasureData(entries,filter,today);
+    const getScope=statsMeasureData(entries,filter,reference);
     const targets=new Map(goalTargets().map(target=>[dashboardPinKey(goalDashboardPin(target.item,target.goal)),target]));
     const goalGroups={minimums:[],limits:[]};
     for(const pin of pins){
@@ -5925,15 +5984,15 @@
       let card,label;
       if(target){
         label=target.item.name;
-        const result=goalProgress(target.ids,target.goal,today);
+        const result=goalProgress(target.ids,target.goal,reference,today,reference);
         if(result.tone==='empty')continue;
-        card=createGoalCard({...target,result},today,readStreak).card;
+        card=createGoalCard({...target,result},reference,readStreak).card;
       }else{
         const config=pin.kind==='evolution'?{metric:'evolution',period:pin.period,measure:pin.metric,scope:'filters'}:
           statsFavorites.find(item=>item.id===pin.config.id) || pin.config;
         const scope=getScope(config.scope);
         label=favoriteLabel(config,scope);
-        card=renderFavoriteCard(config,scope,today,today,'dashboard-graph-'+key);
+        card=renderFavoriteCard(config,scope,reference,reference,'dashboard-graph-'+key);
         if(config.metric==='evolution')card.classList.add('dashboard-evolution');
         const handle=makeButton('⠿',()=>{},'goal-drag');
         handle.setAttribute('aria-label','Réorganiser '+label);
@@ -5941,7 +6000,10 @@
       }
       const group=pin.kind!=='goal'?'indicators':(target?.goal.mode || pin.mode)==='max'?'limits':'minimums';
       if(target)goalGroups[group].push(target);
-      groups.get(group).set(key,{card,span:target && !compactGoalTiles?2:1,width:card.matches('.stats-graph-card')?Infinity:card.matches('.dashboard-evolution,.stats-goal-breakdown-card')?2:1});
+      const graph=card.matches('.stats-graph-card');
+      const wide=card.matches('.dashboard-evolution,.stats-goal-breakdown-card');
+      const tall=graph || wide || (target && !compactGoalTiles);
+      groups.get(group).set(key,{card,span:tall?2:1,width:graph?Infinity:wide?2:1});
     }
     const hiddenSections=dashboardTabSettings[dashboardTabSettingsKey(activeDashboardTab)]?.sections || [];
     $('#dashboardEmptyTab').textContent=visible.length?'Ajoute des objectifs, des indicateurs ou des vues avec leur étoile.':'Tous les onglets sont masqués.';
@@ -5951,7 +6013,7 @@
       const summary=grid.previousElementSibling;
       if(summary.classList.contains('dashboard-goal-summary')){
         summary.replaceChildren();
-        if(goalGroups[group].length)renderGoalSummary(goalGroups[group],today,summary);
+        if(goalGroups[group].length)renderGoalSummary(goalGroups[group],reference,summary,undefined,reference);
       }
       grid.replaceChildren();
       grid.parentElement.hidden=hiddenSections.includes(group) || (!activeDashboardTab && tiles.size===0);
@@ -5959,7 +6021,7 @@
       if(tiles.size)placeDashboardTiles(grid,tiles);
       else if(activeDashboardTab){
         const [page,label]={
-          shortcuts:['calendar','Choisir une vue'],indicators:['statistics','Ajouter un indicateur'],
+          shortcuts:['activities','Choisir une vue'],indicators:['statistics','Ajouter un indicateur'],
           minimums:['goals','Ajouter un objectif à accomplir'],limits:['goals','Ajouter un objectif à ne pas dépasser']
         }[group];
         const button=makeButton(label,()=>setPage(page,true,true),'dashboard-section-add');
@@ -7015,7 +7077,7 @@
         }
         if(statistics.count!==undefined)summary.append(makeElement('span','stats-preview-count',occurrenceLabel(statistics.count)));
       }
-      if(goalPreview.scope!=='day')heading.textContent=periodLabel(date,goalPreview.scope);
+      if(goalPreview.scope!=='day')heading.textContent=anchor.dataset.previewLabel || periodLabel(date,goalPreview.scope);
       goalPreview.rows.forEach(item=>{
         const row=document.createElement('li');row.dataset.tone=item.tone;
         const dot=document.createElement('span');dot.className='calendar-preview-dot';dot.setAttribute('aria-hidden','true');
@@ -7430,10 +7492,10 @@
       track.append(segment);
     });
   }
-  function renderGoalSummary(targets,date,progressContainer,period) {
+  function renderGoalSummary(targets,date,progressContainer,period,through) {
       const overview=document.createElement('div');overview.className='day-overview daily-focus-summary';
       const outcomes=targets.map(({item,ids,goal})=>{
-        const result=goalProgress(ids,goal,date);
+        const result=goalProgress(ids,goal,date,undefined,through);
         const tone=result.tone;
         return {item,goal,result,tone};
       });
@@ -9182,6 +9244,7 @@
     $('#authRetry').hidden=false;
   });
   window.calendarApp.start=()=>{
+    dashboardDate=null;
     statsMetric='count';statsCalendarDates.clear();
     if(!rememberWorkspaceFilters)sharedFilters=normalizeWorkspaceFilters({});
     expandedStatsCategory=null;

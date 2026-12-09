@@ -27,8 +27,45 @@ w.calendarApp.start();
 assert.deepEqual([...d.querySelectorAll('#mainNavigation button')].map(button=>button.dataset.page),['dashboard','activities','goals','statistics']);
 assert.deepEqual([...d.querySelectorAll('[data-navigation-tab]')].map(input=>input.dataset.navigationTab),['dashboard','activities','goals','statistics']);
 assert.equal(state().page,'dashboard');
+assert.equal(find('#dashboardDate').value,date);
+assert.equal(find('#dashboardDateLabel').getAttribute('aria-current'),'date');
+assert(find('#dashboardDateNext').disabled);
+const dashboardSeed={...seed,details:{[date]:{run:{distance:8}},'2026-11-24':{run:{distance:3}}},
+  entries:{...seed.entries,'2026-11-24':['run']},
+  interface:{...seed.interface,page:'dashboard',dashboardPins:[
+    {kind:'stat',config:{metric:'distance',period:'day',scope:'activity:run',name:'Distance course'}},
+    {kind:'stat',config:{metric:'graph-heat',period:'week',scope:'all',name:'Heatmap'}}
+  ]}
+};
+w.calendarApp.load(dashboardSeed);
+const distance=()=>find('#dashboardContent .stats-kpi:not(.stats-graph-card) > strong');
+assert.equal(distance().textContent,'8 km');
+assert.match(distance().parentElement.style.gridRow,/span 1$/);
+assert.match(find('#dashboardContent .stats-graph-card').style.gridRow,/span 2$/);
+click('#dashboardDatePrevious');
+assert.equal(distance().textContent,'3 km');
+assert.equal(find('#dashboardDateLabel').getAttribute('aria-current'),null);
+click('#dashboardDateNext');
+assert.equal(distance().textContent,'8 km');
+click('#dashboardDateLabel');
+click('#dashboardView .date-picker [data-pick-date="2026-11-24"]');
+assert.equal(distance().textContent,'3 km');
+click('#dashboardDateToday');
+assert.equal(distance().textContent,'8 km');
 
 page('activities');
+click('#openCalendarActivity');
+assert(find('#activityDateLabel').closest('.temporal-picker'));
+click('#activityDatePrevious');
+assert.equal(find('#activityDateLabel').getAttribute('aria-current'),null);
+click('#activityDateToday');
+assert.equal(find('#activityDateLabel').getAttribute('aria-current'),'date');
+click('#activityDateLabel');
+assert(!find('#dailyActivityDialog .date-picker').hidden);
+click('#dailyActivityDialog .date-picker [data-pick-date="2026-11-24"]');
+assert.equal(find('#dailyActivityDate').value,'2026-11-24');
+click('#activityDateToday');
+click('#cancelDailyActivity');
 click('[data-activity-format=cards]');
 click('#activityRecords .activity-record');
 assert.equal(state().page,'activities');
@@ -51,7 +88,13 @@ assert.equal(state().goalFormat,'calendar');
 assert.equal(state().goalDatePeriod,'year');
 assert.match(find('#goalCalendarMount .calendar-goal-focus h2').textContent,/Course/);
 assert.equal(find('#goalCalendarMount .goal-period-summary').dataset.period,'week');
+assert.equal(d.querySelectorAll('#goalHistory .annual-goal-periods[data-frequency=week] button').length,53);
+assert.equal(d.querySelector('#goalHistory .goal-history-months'),null);
+click('#goalHistory .annual-goal-periods button[data-preview-date="2026-11-23"]');
+assert.match(find('#calendarDayPreview').textContent,/Course/);
 click('#goalCalendarMount .calendar-goal-focus button');
+assert(find('#goalHistory .goal-history-months'));
+assert(!find('#goalHistory details.annual-goal-section').open);
 assert.equal(d.querySelector('#goalCalendarMount .calendar-goal-focus'),null);
 click('[data-goal-view=life]');
 assert(!find('#goalCalendarMount #lifeCalendarPanel').hidden);

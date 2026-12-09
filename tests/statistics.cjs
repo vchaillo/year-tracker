@@ -367,7 +367,7 @@ assert.equal(evolutionTile.querySelector('h3').textContent,'Évolution par jour'
 assert(evolutionTile.querySelector('h3 svg'));
 assert.equal(evolutionTile.querySelector('.stats-tile-actions').lastElementChild.className,'goal-drag');
 assert.match(evolutionTile.style.gridColumn,/span 2/);
-assert.match(evolutionTile.style.gridRow,/span 1/);
+assert.match(evolutionTile.style.gridRow,/span 2/);
 assert.equal(evolutionTile.querySelectorAll('.stats-month').length,7);
 const savedEvolution=w.calendarApp.exportForStorage();
 assert(savedEvolution.interface.dashboardPins.some(pin=>pin.kind==='evolution' && pin.metric==='distance'));
