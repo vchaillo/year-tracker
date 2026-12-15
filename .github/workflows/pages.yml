@@ -41,7 +41,7 @@ jobs:
       - name: Prepare static files
         run: |
           mkdir public
-          cp empty-results.webp inter-latin.woff2 INTER-LICENSE.txt emoji-data.json index.html preview.html style.css script.js cloud.js offline.js sw.js firebase-config.js public/
+          cp empty-results.webp inter-latin.woff2 INTER-LICENSE.txt emoji-data.json index.html preview.html style.css script.js cloud.js offline.js sw.js firebase-config.js manifest.webmanifest icon-180.png icon-192.png icon-512.png public/
       - uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ env.PAGES_ARTIFACT }}
