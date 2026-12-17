@@ -96,7 +96,7 @@ Vérifie la configuration avec `sudo nginx -t`, recharge Nginx, puis lance `sudo
 
 ## 5. Créer le raccourci « Ajouter une cigarette »
 
-1. Ajoute l’action **Générer un UUID**.
+1. Installe l’app gratuite [Actions de Sindre Sorhus](https://apps.apple.com/fr/app/actions/id1586435171), puis ouvre-la une fois. Dans Raccourcis, ajoute son action **Generate UUID**.
 2. Ajoute **Obtenir le contenu de l’URL**, puis choisis **POST** vers `https://tracker-api.example.com/v1/occurrences`.
 3. Ajoute les en-têtes **Authorization** avec la valeur `Bearer <ton-jeton>` et **Idempotency-Key** avec la variable issue de **Générer un UUID**. Si Raccourcis demande un corps, choisis **JSON** et laisse les champs vides.
 4. Lance le raccourci puis ouvre l’activité « Cigarette » dans Year Tracker pour vérifier que son compteur a augmenté d’une unité. Le JSON renvoyé contient `activityId`, `date`, `count` et `replayed`.
