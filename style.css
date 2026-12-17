@@ -4535,3 +4535,87 @@ html,#app,#app *{
   #app #goalHistory .annual-goal-periods[data-frequency=week] .goal-period-summary{grid-template-columns:minmax(0,1fr) auto}
   #app #goalHistory .annual-goal-periods[data-frequency=week] .goal-period-track{grid-row:2;grid-column:1/-1}
 }
+
+/* Mobile app polish: keep desktop and compact tracking layouts unchanged. */
+@media(max-width:800px){
+  html{scrollbar-gutter:auto}
+  #app{--mobile-gutter:16px;--panel-radius:18px;--tile-gap:12px}
+  #app .shell{padding-inline:var(--mobile-gutter);padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
+  #app .shell>.topbar{min-height:64px;margin-inline:calc(-1 * var(--mobile-gutter));padding:8px var(--mobile-gutter);background:var(--bg);border-bottom:1px solid var(--line)}
+  #app[data-sticky-header] .shell>.topbar{background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+  #app .shell>.topbar .brand{font-size:19px;letter-spacing:-.045em;gap:8px}
+  #app .shell>.topbar .header-actions{gap:8px}
+  #app .shell>.topbar :is(#mobileNavToggle,#accountToggle){min-width:44px;min-height:44px;border-radius:14px}
+  #app .shell>.topbar #mobileNavToggle{background:var(--control);border:1px solid var(--line)}
+  #app .topbar[data-nav-collapsed] #mobileNavMenu{padding-inline:var(--mobile-gutter);padding-block:20px max(24px,env(safe-area-inset-bottom,0px))}
+  #app #mobileNavMenu #mainNavigation{gap:10px;margin:12px auto auto}
+  #app #mobileNavMenu #mainNavigation>button,
+  #app #mobileNavMenu #mainNavigation>button:not([hidden])~button:not([hidden]){
+    grid-template-columns:26px minmax(0,1fr) 20px;gap:14px;min-height:68px;padding:14px 16px;
+    font-size:clamp(18px,5.5vw,24px);letter-spacing:-.025em;font-weight:700;
+    background:var(--surface);border:1px solid var(--line);border-radius:18px
+  }
+  #app #mobileNavMenu #mainNavigation>button[aria-current=page]{background:color-mix(in srgb,var(--accent) 12%,var(--surface));border-color:color-mix(in srgb,var(--accent-ink) 35%,var(--line))}
+  #app .topbar[data-mobile-nav-open] #mobileNavMenu #mainNavigation>button:is([aria-current=page],:focus-visible,:active,:hover){translate:0}
+  #app #mobileNavMenu #mainNavigation>button>.mobile-nav-arrow{opacity:.45}
+  #app #mobileNavMenu #mainNavigation>button[aria-current=page]>.mobile-nav-arrow{opacity:1}
+  #app .workspace-heading h1{font-size:clamp(25px,7vw,32px);line-height:1.12;letter-spacing:-.045em}
+  #app .workspace-heading .workspace-primary{border-radius:13px;font-size:13px;padding-inline:10px}
+  #app .dashboard-tab-bar{margin-bottom:16px;gap:6px}
+  #app #dashboardTabs{gap:4px;padding-block:4px;scrollbar-width:none}
+  #app #dashboardTabs button{border:1px solid transparent;border-radius:12px;min-height:44px;padding-inline:12px}
+  #app #dashboardTabs button[aria-pressed=true]{background:var(--control);border-color:var(--line);color:var(--accent-ink)}
+  #app :is(#addDashboardTab,#editDashboardTab,#hiddenDashboardTabs summary){min-height:44px;width:40px;border-radius:12px}
+  #app .workspace-command-bar:has(>.workspace-filter-toggle){--field-height:44px}
+  #app :is(.temporal-picker,.stats-date-controls){border-radius:13px}
+  #app .workspace-command-bar .workspace-filter-toggle{border-radius:13px}
+  #app .workspace-command-bar[data-filters-open] .workspace-filter-controls{padding-bottom:8px}
+  #app :is(.stats-kpi,.goal-card,.dashboard-shortcut,.activity-record){border-radius:var(--panel-radius)}
+  #app .stats-kpi{gap:8px}
+  #app .stats-kpi>strong{letter-spacing:-.045em}
+  #app .responsive-list-table tbody{gap:10px}
+  #app .responsive-list-table tbody tr{border-radius:16px}
+  #app :is(.profile-tabs,.view-switch) [role=tab]{min-height:40px}
+  #app .goal-weekday-choices label>span{min-height:44px;border-radius:11px}
+  #app .multi-select-panel{border-radius:16px;max-width:calc(100vw - 24px)}
+  #app .multi-select-options button{min-height:44px}
+  #app #accountMenu{border-radius:16px;padding:8px}
+  #app #accountMenu button{min-height:44px;border-radius:10px}
+  #app dialog.editor-modal:not(#onboardingDialog):not(.confirmation-dialog){
+    border-radius:24px;max-height:calc(100dvh - 28px);box-shadow:0 16px 70px #0004
+  }
+  #app dialog.editor-modal:not(#onboardingDialog) .dialog-heading{padding-block:12px;gap:10px}
+  #app dialog.editor-modal .dialog-heading .modal-close{min-width:44px;min-height:44px;border-radius:50%;flex:none}
+  #app dialog.editor-modal .editor-modal-body{scrollbar-gutter:auto}
+  #app dialog.editor-modal .editor-modal-footer{gap:8px;padding-block:12px}
+  #app dialog.editor-modal .editor-modal-footer button{border-radius:12px}
+  #app dialog :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=hidden]),select,textarea){font-size:16px}
+  #app #preferencesDialog .preferences-nav>[role=tab]{border-radius:12px;min-height:44px}
+  #app #preferencesDialog .preferences-subnav a{min-height:40px}
+}
+@media(max-width:600px){
+  #app{--mobile-gutter:14px}
+  /* Form sheets use the bottom edge; destructive confirmations remain centered. */
+  #app dialog.editor-modal[open]:is(.creation-modal,.goal-modal):not(.confirmation-dialog):not(#onboardingDialog){
+    position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;
+    max-height:calc(100dvh - max(16px,env(safe-area-inset-top,0px)));
+    border-radius:24px 24px 0 0;border-bottom:0;--dialog-entry-offset:22px;--dialog-entry-scale:1
+  }
+  #app dialog.editor-modal[open]:is(.creation-modal,.goal-modal):not(.confirmation-dialog) .editor-modal-footer{
+    padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))
+  }
+  #app dialog.editor-modal[open]:is(.creation-modal,.goal-modal):not(.confirmation-dialog) .dialog-heading{
+    padding-inline:16px
+  }
+  #app dialog.editor-modal[open]:is(.creation-modal,.goal-modal):not(.confirmation-dialog) .editor-modal-body{
+    padding-inline:16px
+  }
+}
+@media(max-width:800px) and (hover:none) and (pointer:coarse){
+  #app :is(button,a[href]){-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  #app :is(.workspace-primary,#mobileNavToggle,#accountToggle,.period-arrow,.modal-close):enabled:active{filter:brightness(.92)}
+}
+@media(max-width:800px) and (display-mode:standalone){
+  /* Safari's default viewport keeps the status bar and home indicator outside content. */
+  #app .shell{min-height:100dvh}
+}
