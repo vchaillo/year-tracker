@@ -1,0 +1,66 @@
+name: Deploy Year Tracker API
+on:
+  push:
+    branches: [main]
+    paths:
+      - api/**
+      - .github/workflows/year-tracker-api.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: year-tracker-api-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    if: vars.YEAR_TRACKER_API_ENABLED == 'true'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy API over SSH
+        env:
+          SSH_HOST: ${{ vars.YEAR_TRACKER_VPS_HOST }}
+          SSH_USER: ${{ vars.YEAR_TRACKER_VPS_USER }}
+          SSH_PORT: ${{ vars.YEAR_TRACKER_VPS_PORT }}
+          SSH_KEY: ${{ secrets.YEAR_TRACKER_VPS_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.YEAR_TRACKER_VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${SSH_HOST:?}" "${SSH_USER:?}" "${SSH_KEY:?}" "${SSH_KNOWN_HOSTS:?}"
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          printf '%s\n' "$GITHUB_SHA" > api/REVISION
+          tar -czf - -C api app.mjs server.mjs ecosystem.config.cjs package.json package-lock.json deploy.sh REVISION |
+            ssh -T -p "${SSH_PORT:-22}" -l "$SSH_USER" -i "$ssh_dir/key" \
+              -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" -- "$SSH_HOST" \
+              'set -eu
+              umask 077
+              stage=$(mktemp -d)
+              trap '"'"'rm -rf -- "$stage"'"'"' EXIT
+              tar -xzf - -C "$stage"
+              bash "$stage/deploy.sh"'
